@@ -5,6 +5,8 @@ import aiohttp
 
 from validator.status import RouteEntry
 
+import re
+
 
 async def aio_get_json(
     client: aiohttp.ClientSession,
@@ -56,7 +58,7 @@ async def route_tasks_to_route_entries(tasks, source_name: str):
             if "peer_name" in metadata:
                 source += " peer " + metadata["peer_name"]
             route_entry = RouteEntry(
-                origin=int(imported_route["bgp"]["as_path"][-1]),
+                origin=int(re.sub(r'\D', '',imported_route["bgp"]["as_path"][-1])),
                 aspath=" ".join([str(asn) for asn in imported_route["bgp"]["as_path"]]),
                 prefix=imported_route["network"],
                 peer_ip=metadata["peer_ip"],
