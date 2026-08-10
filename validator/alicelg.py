@@ -1,5 +1,5 @@
 import asyncio
-from typing import AsyncGenerator, Dict, List, Optional
+from typing import AsyncGenerator, Dict, List, Optional, Set
 
 import aiohttp
 from aiohttp_retry import ExponentialRetry, RetryClient
@@ -8,17 +8,21 @@ from validator.status import RouteEntry
 from validator.utils import aio_get_json, route_tasks_to_route_entries
 
 
-async def query_rpki_invalid_community(base_url: str, ssl_verify: bool) -> Optional[str]:
+async def query_rpki_invalid_community(base_url: str, ssl_verify: bool) -> Set[str]:
     """
-    Retrieve the RPKI invalid community from an Alice LG instance.
-    Returns None if not found.
+    Retrieve the RPKI invalid communities from an Alice LG instance.
+    Older only have one community, newer instances may have multiple.
+    Returns empty set if not found.
     """
     async with RetryClient(raise_for_status=False) as client:
         json, _ = await aio_get_json(client, base_url + "/config", ssl_verify=ssl_verify)
         invalid = json.get("rpki", {}).get("invalid")
         if invalid:
-            return ":".join(invalid)
-        return None
+            if isinstance(invalid[0], list):
+                return {":".join(invalid_item) for invalid_item in invalid}
+            else:
+                return {":".join(invalid)}
+        return set()
 
 
 # noinspection PyTypeChecker
@@ -39,7 +43,7 @@ async def get_routes(
         retry_options=options, connector=connector, raise_for_status=False, timeout=timeout
     ) as client:
         route_servers, _ = await aio_get_json(
-            client, base_url + "/routeservers", key="routeservers", ssl_verify=ssl_verify
+            client, base_url + "/routeservers", key=["routeservers"], ssl_verify=ssl_verify
         )
         if group:
             route_servers = [r for r in route_servers if r["group"] == group]
@@ -51,7 +55,7 @@ async def get_routes(
             for peer in peers:
                 if peer["state"] != "up":
                     continue
-                url = f'{base_url}/routeservers/{metadata["route_server"]}/neighbors/{peer["id"]}/routes'
+                url = f'{base_url}/routeservers/{metadata["route_server"]}/neighbors/{peer["id"]}/routes/received'
                 peer_request_metadata = {
                     "peer_ip": peer["address"],
                     "peer_as": peer["asn"],
@@ -61,7 +65,7 @@ async def get_routes(
                 task = aio_get_json(
                     client,
                     url,
-                    key="imported",
+                    key=["imported"],
                     metadata=peer_request_metadata,
                     ssl_verify=ssl_verify,
                 )
@@ -86,7 +90,7 @@ async def _query_rs_neighbors(
         task = aio_get_json(
             client,
             url,
-            key="neighbours",
+            key=["neighbors", "neighbours"],
             metadata={"route_server": route_server["id"]},
             ssl_verify=ssl_verify,
         )
