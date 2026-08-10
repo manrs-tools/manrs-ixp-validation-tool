@@ -65,12 +65,12 @@ def prepare_get_routes(http_mock):
         payload=PAYLOAD_NEIGHBOURS,
     )
     http_mock.get(
-        "http://example.net/api/v1/routeservers/server1/neighbors/peer1/routes",
+        "http://example.net/api/v1/routeservers/server1/neighbors/peer1/routes/received",
         status=200,
         payload=PAYLOAD_ROUTES,
     )
     http_mock.get(
-        "http://example.net/api/v1/routeservers/server2/neighbors/peer1/routes",
+        "http://example.net/api/v1/routeservers/server2/neighbors/peer1/routes/received",
         status=200,
         payload=PAYLOAD_ROUTES,
     )
@@ -81,7 +81,18 @@ async def test_query_rpki_invalid_community():
     with aioresponses() as http_mock:
         prepare_query_rpki_invalid_community(http_mock)
         response = await query_rpki_invalid_community("http://example.net/api/v1", True)
-    assert response == "64501:10:20"
+    assert response == {"64501:10:20"}
+
+    # Newer Alice LG instances return a list of communities
+    payload = {
+        "rpki": {
+            "invalid": [["64501", "10", "20"], ["64501", "10", "21"]],
+        },
+    }
+    with aioresponses() as http_mock:
+        prepare_query_rpki_invalid_community(http_mock, payload)
+        response = await query_rpki_invalid_community("http://example.net/api/v1", True)
+    assert response == {"64501:10:20", "64501:10:21"}
 
     payload = {
         "rpki": {
@@ -91,13 +102,13 @@ async def test_query_rpki_invalid_community():
     with aioresponses() as http_mock:
         prepare_query_rpki_invalid_community(http_mock, payload)
         response = await query_rpki_invalid_community("http://example.net/api/v1", True)
-    assert response is None
+    assert response == set()
 
     payload = {}
     with aioresponses() as http_mock:
         prepare_query_rpki_invalid_community(http_mock, payload)
         response = await query_rpki_invalid_community("http://example.net/api/v1", True)
-    assert response is None
+    assert response == set()
 
 
 @pytest.mark.asyncio
