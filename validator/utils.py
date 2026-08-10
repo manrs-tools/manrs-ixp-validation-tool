@@ -55,8 +55,14 @@ async def route_tasks_to_route_entries(tasks, source_name: str):
                 source += " route server " + metadata["route_server"]
             if "peer_name" in metadata:
                 source += " peer " + metadata["peer_name"]
+            # A path ending in an AS_SET or confederation segment (e.g. "{64501 64502}")
+            # has no single origin AS, so it is left unset, as in mrt.py.
+            try:
+                origin: Optional[int] = int(imported_route["bgp"]["as_path"][-1])
+            except (ValueError, IndexError):
+                origin = None
             route_entry = RouteEntry(
-                origin=int(imported_route["bgp"]["as_path"][-1]),
+                origin=origin,
                 aspath=" ".join([str(asn) for asn in imported_route["bgp"]["as_path"]]),
                 prefix=imported_route["network"],
                 peer_ip=metadata["peer_ip"],
