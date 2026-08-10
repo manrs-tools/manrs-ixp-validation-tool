@@ -19,11 +19,8 @@ jobs:
         python-version: 3.8
     - name: Install bgpdump
       run: |
-        git clone https://github.com/RIPE-NCC/bgpdump.git
-        cd bgpdump
-        sh ./bootstrap.sh
-        make
-        sudo make install
+        sudo apt-get update
+        sudo apt-get install -y bgpdump
     - name: Install dependencies
       run: |
         python -m pip install --upgrade pip
